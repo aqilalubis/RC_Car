@@ -1,35 +1,54 @@
 #include <RH_ASK.h>
 #include <SPI.h>
 
+#define SPEED_PIN A2 
+#define DIR_PIN A3 
+#define ANALOG_BUTTON_PIN A4 
+
+//Default values when axis not actioned 
+#define SPEED_CORRECTION 510
+#define DIR_CORRECTION -15
+	 
+struct button { 
+	 byte pressed = 0; 
+}; 
+	 
+struct analog { 
+	 short speed, dir; 
+	 
+	 button button; 
+};
+
 RH_ASK rf_driver;
 
-int buttonPin = 2;
-
-int potpin = 1;
-int val;
-
-char msg[5]; // 1 button char + 3 digits + null terminator
+char msg[8]; // 3 speed digits + 3 dir digits + 1 button pressed + null terminator
 
 void setup()
 {
     rf_driver.init();
-    pinMode(buttonPin, INPUT_PULLUP);
+    pinMode(ANALOG_BUTTON_PIN, INPUT_PULLUP);
     Serial.begin(9600);
 }
 
 void loop()
 {
-    int button = digitalRead(buttonPin);
+    analog analog; 
+	 
+	 analog.speed = -(map(analogRead(SPEED_PIN), 0, 1023, 0, 510) - SPEED_CORRECTION); 
+	 analog.dir = map(analogRead(DIR_PIN), 0, 1023, 0, 180) - DIR_CORRECTION; 
+	 analog.button.pressed = isAnalogButtonPressed(ANALOG_BUTTON_PIN); 
 
-    val = analogRead(potpin);
-    val = map(val, 0, 1023, 0, 180);
 
-    snprintf(msg, sizeof(msg), "%1d%03d", button == LOW ? 1 : 0, val);
-
+    snprintf(msg, sizeof(msg), "%03d%03d%1d", analog.speed, analog.dir, analog.button.pressed);
     Serial.println(msg);
 
     rf_driver.send((uint8_t *)msg, strlen(msg));
     rf_driver.waitPacketSent();
 
     delay(15);
+}
+	 
+bool isAnalogButtonPressed(int pin) 
+{ 
+	 return digitalRead(pin) == 0; 
 }
